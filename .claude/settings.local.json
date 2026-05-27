@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(node --version 2>$null)",
+      "PowerShell(npm --version 2>$null)",
+      "PowerShell($env:Path = [System.Environment]::GetEnvironmentVariable\\(\"Path\",\"Machine\"\\) + \";\" + [System.Environment]::GetEnvironmentVariable\\(\"Path\",\"User\"\\); gh --version)",
+      "Bash(ls /mnt/d/MyProject)",
+      "mcp__Claude_Preview__preview_start",
+      "mcp__Claude_in_Chrome__tabs_context_mcp",
+      "Bash(npm install *)",
+      "Bash(mkdir -p \"D:\\\\MyProject\\\\.claude\")",
+      "Skill(claude-api)",
+      "Skill(claude-api:*)",
+      "Bash(curl -s -X POST http://localhost:3001/api/chat -H \"Content-Type: application/json\" -d '{\"message\":\"안녕하세요, 간단히 자기소개 해줘\"}')",
+      "Bash(curl -s -X POST http://localhost:3001/api/chat -H \"Content-Type: application/json\" -d '{\"message\":\"안녕\"}')",
+      "PowerShell(Stop-Process -Name \"node\" -Force -ErrorAction SilentlyContinue)",
+      "Bash(curl -s -X POST http://localhost:3001/api/chat -H \"Content-Type: application/json\" -d '{\"message\":\"안녕하세요! 간단히 자기소개 해줘\"}')",
+      "PowerShell($bytes = [System.IO.File]::ReadAllBytes\\(\"C:\\\\Users\\\\User\\\\Desktop\\\\myProject\\\\.env.local\"\\); Write-Host \"파일 크기: $\\($bytes.Length\\) bytes\"; $hex = \\($bytes | ForEach-Object { $_.ToString\\(\"X2\"\\) }\\) -join ' '; Write-Host \"헥스: $hex\")",
+      "PowerShell(cd \"C:\\\\Users\\\\User\\\\Desktop\\\\myProject\"; [System.IO.File]::WriteAllText\\(\".env.test\", \"TEST_VAR=hello`n\", [System.Text.Encoding]::UTF8\\); node --env-file .env.test -e \"console.log\\('got:', process.env.TEST_VAR\\)\"; Remove-Item \".env.test\")",
+      "Bash(curl -s -X POST http://localhost:3001/api/chat -H \"Content-Type: application/json\" -d \"{\\\\\"message\\\\\":\\\\\"안녕하세요\\\\\"}\")",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(npm run *)",
+      "Bash(mkdir -p \"C:\\\\Users\\\\User\\\\Desktop\\\\edu-ai\\\\server\\\\routes\")",
+      "Bash(mkdir -p \"C:\\\\Users\\\\User\\\\Desktop\\\\edu-ai\\\\src\\\\pages\\\\teacher\")",
+      "Bash(mkdir -p \"C:\\\\Users\\\\User\\\\Desktop\\\\edu-ai\\\\src\\\\pages\\\\student\")",
+      "Bash(mkdir -p \"C:\\\\Users\\\\User\\\\Desktop\\\\edu-ai\\\\src\\\\components\")",
+      "Bash(node server/index.js)",
+      "Bash(npx vite *)",
+      "Bash(mkdir -p \"C:\\\\Users\\\\User\\\\Desktop\\\\edu-ai\\\\.claude\")",
+      "Bash(curl -s http://localhost:3002/api/auth/teacher -X POST -H \"Content-Type: application/json\" -d '{\"password\":\"teacher123\"}')",
+      "Bash(curl -s http://localhost:3002/api/materials)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git rm *)"
+    ]
+  }
+}
