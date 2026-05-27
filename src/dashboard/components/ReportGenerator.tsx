@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { PartSummary, Task, ProjectStat, DateRange } from '@/types';
 import { formatDateRangeLabel } from '@/data/weekDetector';
-import Anthropic from '@anthropic-ai/sdk';
 
 interface Props {
   partSummaries: PartSummary[];
@@ -20,45 +19,24 @@ interface ProjectSummary {
 
 type Step = 'idle' | 'summarizing' | 'done' | 'error';
 
-const buildProjectPrompt = (projectName: string, tasks: Task[]) => {
-  // 업무별로 담당자·진행률·내용을 명시적으로 구조화하여 전달
-  const lines = tasks
-    .filter(t => t.currentWeekActual?.trim() || t.nextWeekPlan?.trim())
-    .map(t => {
-      const parts: string[] = [];
-      if (t.currentWeekActual?.trim()) parts.push(`  진행내용: ${t.currentWeekActual.trim()}`);
-      if (t.nextWeekPlan?.trim()) parts.push(`  예정사항: ${t.nextWeekPlan.trim()}`);
-      return `[업무] ${t.taskName} / 담당: ${t.userName} / 진행률: ${t.progress}%\n${parts.join('\n')}`;
-    });
-
-  return {
-    system: `당신은 업무 현황 문서 정리 담당자입니다.
-아래 규칙을 반드시 준수하세요:
-1. 입력으로 제공된 텍스트 내용만 사용하세요. 입력에 없는 내용은 절대 추가하지 마세요.
-2. 사람 이름, 업무명, 수치는 입력에 있는 것만 그대로 사용하세요. 임의로 추론하거나 변경하지 마세요.
-3. 여러 업무의 내용을 통합하되, 없는 사실을 만들거나 추측하지 마세요.
-4. 각 항목은 "• "으로 시작하는 개조식으로 3~5개 작성하세요.
-5. 진행 중 이슈나 리스크로 보이는 내용은 항목 앞에 ⚠️를 붙이세요.
-6. 응답은 bullet 목록만 출력하세요 (제목, 설명 문구 불필요).`,
-    user: `아래는 [${projectName}] 프로젝트에 실제 입력된 업무 데이터입니다. 이 내용만 참고하여 전체 진행 현황을 개조식으로 정리해주세요. 입력 외 내용 추가 금지.\n\n${lines.join('\n\n')}`,
-  };
-};
-
-const summarizeProject = async (
-  apiKey: string,
-  projectName: string,
-  tasks: Task[],
-): Promise<string> => {
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const { system, user } = buildProjectPrompt(projectName, tasks);
-  const msg = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 512,
-    system,
-    messages: [{ role: 'user', content: user }],
+const summarizeProject = async (projectName: string, tasks: Task[]): Promise<string> => {
+  const res = await fetch('/api/summarize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projectName,
+      tasks: tasks.map(t => ({
+        taskName: t.taskName,
+        userName: t.userName,
+        progress: t.progress,
+        currentWeekActual: t.currentWeekActual,
+        nextWeekPlan: t.nextWeekPlan,
+      })),
+    }),
   });
-  const block = msg.content[0];
-  return block.type === 'text' ? block.text : '';
+  if (!res.ok) throw new Error(await res.text());
+  const { summary } = await res.json() as { summary: string };
+  return summary;
 };
 
 export const ReportGenerator = ({
@@ -68,17 +46,10 @@ export const ReportGenerator = ({
   notUpdatedTasks,
   dateRange,
 }: Props) => {
-  const [apiKey, setApiKey] = useState(localStorage.getItem('anthropicApiKey') || '');
   const [step, setStep] = useState<Step>('idle');
   const [progress, setProgress] = useState('');
   const [reportHtml, setReportHtml] = useState('');
   const [error, setError] = useState('');
-  const [showKeyInput, setShowKeyInput] = useState(false);
-
-  const saveApiKey = () => {
-    localStorage.setItem('anthropicApiKey', apiKey);
-    setShowKeyInput(false);
-  };
 
   const weekLabel = formatDateRangeLabel(dateRange.from, dateRange.to);
 
@@ -93,7 +64,6 @@ export const ReportGenerator = ({
   const projectNames = [...projectMap.keys()];
 
   const generateReport = async () => {
-    if (!apiKey) { setShowKeyInput(true); return; }
 
     setStep('summarizing');
     setError('');
@@ -121,7 +91,7 @@ export const ReportGenerator = ({
 
         const hasContent = tasks.some(t => t.currentWeekActual?.trim() || t.nextWeekPlan?.trim());
         const summary = hasContent
-          ? await summarizeProject(apiKey, name, tasks)
+          ? await summarizeProject(name, tasks)
           : '• 이번 주 업무 내용 미입력';
 
         projectSummaries.push({ mainProject: name, tasks, summary, stat });
@@ -161,35 +131,7 @@ export const ReportGenerator = ({
             대상 기간: <span className="font-medium text-gray-700">{weekLabel}</span>
           </p>
         </div>
-        <button
-          onClick={() => setShowKeyInput(!showKeyInput)}
-          className="text-xs text-gray-500 hover:text-gray-700 border border-gray-200 rounded-lg px-3 py-1.5"
-        >
-          API 키 설정
-        </button>
       </div>
-
-      {showKeyInput && (
-        <div className="mb-5 p-4 bg-gray-50 rounded-xl border border-gray-200">
-          <label className="block text-xs text-gray-500 mb-1.5">Anthropic API Key</label>
-          <div className="flex gap-2">
-            <input
-              type="password"
-              value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
-              placeholder="sk-ant-..."
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <button
-              onClick={saveApiKey}
-              className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
-            >
-              저장
-            </button>
-          </div>
-          <p className="text-xs text-gray-400 mt-1.5">API 키는 브라우저 로컬스토리지에만 저장됩니다.</p>
-        </div>
-      )}
 
       {/* 프로젝트 목록 미리보기 */}
       <div className="mb-5 space-y-2">
